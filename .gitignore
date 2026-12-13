@@ -36,3 +36,8 @@ pnpm-debug.log*
 # Database
 *.db
 *.sqlite
+
+
+# Filmin 2 local database and SQLite journals
+/data/
+*.sqlite-*

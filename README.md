@@ -1,252 +1,46 @@
-# 🎬 Filmin — Talent Meets Cinema (MVP v1.0)
+# Filmin
 
-> An interview-ready, full-stack talent platform connecting film and entertainment professionals with casting calls and crew requirements.
+Find casting and crew roles across India, or post your own project and review submissions. One account can do both.
 
----
+![Discover on desktop](docs/1360.jpg)
 
-## 📌 Executive Summary
+[Mobile preview](docs/390.jpg)
 
-Filmin is a structured talent and production discovery platform designed for the indie and mainstream film ecosystem. It replaces scattered WhatsApp groups and social media casting calls with a verified, secure workflow:
+## Run locally
 
-**Core Product Loop:**
-`Register` ➔ `Build Verified Profile` ➔ `Publish Opportunity` ➔ `Search & Filter` ➔ `Apply with Reel` ➔ `Review Applicants` ➔ `Update Status`
+Use Node.js 24. From the repository root run `npm start` and open http://localhost:8080. The app uses Node's built-in SQLite and HTTP modules. There is no install or frontend build step.
 
----
+The first local run creates six fictional roles in `data/filmin.sqlite`. Sample roles have no active owner. Use two new accounts to test hiring. To start empty, set `DEMO=0` before the first run with a fresh database. Existing records survive restarts. Set `DB_FILE` to change the path and `PORT` to change the listener.
 
-## 🏗️ Technical Architecture
+1. Choose **Post a role**, create an account, then publish the project, role, compensation, location, deadline, description and cover.
+2. Open a private window. Find the role, choose **Apply now**, and register. Add a note and optional showreel. Use the initials button to add a bio, skills, experience and portfolio links.
+3. In the first window, use **My listings** to open the role. Review the applicant, shortlist them and record a final acceptance or rejection. Close the role to stop new submissions.
+4. In the second window, open **My applications**. This page refreshes every 30 seconds while visible.
 
-Filmin is built as a **Modular Monolith** designed for high auditability, relational data integrity, and strict access controls.
+## Verification
 
-```
-Browser (React 18 + TS + Tailwind)
-        │
-        ▼ HTTPS + REST JSON (Cookie Session / Bearer)
-   API Gateway / Modular Controllers
-   ├── Auth Module (/api/auth)
-   ├── Profile Module (/api/profiles)
-   ├── Opportunity Module (/api/opportunities)
-   └── Application Module (/api/applications)
-        │
-        ▼ Service Layer (Business Rules & IDOR Ownership Checks)
-        │
-        ▼ Persistence / Repositories
-        │
-        ▼ Relational Storage (PostgreSQL / Flyway Migrations)
-          - UNIQUE(opportunity_id, applicant_id)
-          - Strict Foreign Keys & Indexes
+Run `npm test` for the integration suite. It starts a separate process on a random port, uses a temporary SQLite file, checks ownership, sessions, input validation and concurrent submissions, then restarts the process against the same file.
+
+For the browser test, use a disposable server and Python with Playwright installed. The test creates accounts and a listing.
+
+```sh
+DB_FILE=:memory: npm start
+# In a second terminal
+python -m pip install playwright
+python -m playwright install chromium
+python browser_test.py
 ```
 
-### Stack Breakdown
+Set `CHROME` to use a locally installed Chromium executable.
 
-| Layer | Technology | Key Architectural Rationale |
-|---|---|---|
-| **Frontend** | React 18, TypeScript, Vite, Tailwind CSS | Type-safe UI, responsive mobile/desktop layouts, cinematic aesthetic |
-| **Backend (Primary)** | Java 17, Spring Boot 3.2, Spring Security, JPA | Mature enterprise ecosystem, modular packages, strict validation |
-| **Backend (Companion)** | Node.js, Express, TypeScript | Instant 1-command local execution without pre-installed DBs |
-| **Persistence** | PostgreSQL (Prod) / Flyway Migrations | Relational integrity, transactional guarantees, race-condition constraints |
-| **Security** | BCrypt, Session Cookies, Ownership Filters | IDOR defense, no entity exposure (DTO pattern), CSRF defense |
+## Architecture and deployment
 
----
+- `public/` contains the responsive client, local fonts, icons and generated artwork. See THIRD_PARTY.txt for licenses.
+- `server.mjs` serves the client and same-origin JSON endpoints. Sessions use opaque HttpOnly cookies, hashed session tokens and a seven-day lifetime. Passwords use salted scrypt. Writes require JSON and a custom header. Profiles are public. Creators see applicant email and submissions only for their own projects.
+- `database.mjs` sets up tables, foreign keys, indexes and an application uniqueness constraint. Deadlines run through the selected day in India.
+- Build with `docker build -t filmin .` and run with `docker run -p 127.0.0.1:8080:8080 -v filmin-data:/app/data filmin`. For production, use a single instance with a persistent writable volume, backups and a TLS reverse proxy preserving the original Host header. Production cookies require HTTPS. Use a fresh production volume. Demo seeding is disabled in production.
+- Before a public launch, configure proxy rate limits and backups and decide how to handle email verification, account recovery and abuse reports. Those workflows are outside this release.
 
-## 🗂️ Project Directory Structure
+## Compatibility
 
-```text
-p1/
-├── FILMIN_PRD.md                   # Full Product Requirements Document (MVP v1.0)
-├── README.md                       # Comprehensive Guide, Interview Q&A & Demo Walkthrough
-├── package.json                    # Root workspace manager
-│
-├── backend/                        # Spring Boot 3 Java Modular Monolith
-│   ├── pom.xml                     # Maven build configuration
-│   ├── Dockerfile                  # Container deployment for Render / Cloud
-│   ├── src/main/java/com/filmin/
-│   │   ├── FilminApplication.java
-│   │   ├── config/                 # SecurityConfig, WebCorsConfig, OpenApiConfig
-│   │   ├── common/                 # GlobalExceptionHandler, ApiError, Exceptions
-│   │   ├── auth/                   # AuthController, AuthService, UserRepository, User, DTOs
-│   │   ├── profile/                # ProfileController, ProfileService, ProfileRepository, Profile, DTOs
-│   │   ├── opportunity/            # OpportunityController, OpportunityService, OpportunityRepository, DTOs
-│   │   └── application/            # ApplicationController, ApplicationService, ApplicationRepository, DTOs
-│   ├── src/main/resources/
-│   │   ├── application.yml         # Dev profile
-│   │   ├── application-prod.yml    # Neon / Render PostgreSQL profile
-│   │   └── db/migration/
-│   │       ├── V1__init_schema.sql # Relational schema DDL
-│   │       └── V2__seed_demo_data.sql # Synthetic test dataset
-│   └── src/test/java/com/filmin/   # JUnit 5 & Mockito test suite
-│
-├── server/                         # Express + TypeScript API Companion Server
-│   ├── package.json
-│   ├── tsconfig.json
-│   └── src/
-│       ├── index.ts                # REST API mirroring Spring Boot contracts
-│       └── db.ts                   # In-memory relational storage with constraints
-│
-└── frontend/                       # React 18 + TypeScript + Vite UI
-    ├── package.json
-    ├── vite.config.ts
-    ├── tailwind.config.js
-    └── src/
-        ├── context/                # AuthContext, NotificationContext
-        ├── services/               # api.ts (REST client with standard error handling)
-        ├── components/             # DemoAccountBar, Navbar, Footer, OpportunityCard, ApplyModal, StatusBadge, Toast
-        └── pages/                  # ExplorePage, OpportunityDetailPage, CreateOpportunityPage, MyOpportunitiesPage, ApplicantReviewPage, MyApplicationsPage, ProfilePage, LoginPage, RegisterPage
-```
-
----
-
-## 🗄️ Relational Schema & Constraints
-
-```sql
--- Enforced via Flyway V1__init_schema.sql
-
-CREATE TABLE users (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    email VARCHAR(255) NOT NULL UNIQUE,
-    password_hash VARCHAR(255) NOT NULL,
-    account_status VARCHAR(50) NOT NULL DEFAULT 'ACTIVE',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE profiles (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    user_id BIGINT NOT NULL UNIQUE REFERENCES users(id) ON DELETE RESTRICT,
-    display_name VARCHAR(150) NOT NULL,
-    primary_role VARCHAR(100) NOT NULL,
-    skills TEXT,
-    location VARCHAR(150),
-    bio TEXT,
-    experience_years INTEGER NOT NULL DEFAULT 0 CHECK (experience_years >= 0),
-    portfolio_links TEXT,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE opportunities (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    creator_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    title VARCHAR(255) NOT NULL,
-    opportunity_type VARCHAR(50) NOT NULL,
-    role_needed VARCHAR(100) NOT NULL,
-    description TEXT NOT NULL,
-    location VARCHAR(150) NOT NULL,
-    deadline DATE NOT NULL,
-    status VARCHAR(50) NOT NULL DEFAULT 'OPEN',
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
-);
-
-CREATE TABLE applications (
-    id BIGINT GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-    opportunity_id BIGINT NOT NULL REFERENCES opportunities(id) ON DELETE RESTRICT,
-    applicant_id BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    cover_message TEXT,
-    status VARCHAR(50) NOT NULL DEFAULT 'SUBMITTED',
-    submitted_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-    -- CRITICAL CONCURRENCY INVARIANT:
-    CONSTRAINT uk_application_opportunity_applicant UNIQUE (opportunity_id, applicant_id)
-);
-```
-
----
-
-## 🚀 Quick Start Guide
-
-### 1. Install Dependencies
-```bash
-# In the project root (p1):
-npm --prefix server install
-npm --prefix frontend install
-```
-
-### 2. Run the Full Stack
-```bash
-# Terminal 1: Start Companion API Server (Port 8080)
-npm --prefix server run dev
-
-# Terminal 2: Start React Frontend (Port 5173)
-npm --prefix frontend run dev
-```
-
-Visit **`http://localhost:5173`** in your browser.
-
----
-
-## 🎭 Prepared Demo Personas
-
-The UI includes a **1-Click Demo Bar** at the top of every screen to let you instantly switch personas during live interviews:
-
-| Persona | Name | Email | Role in Demo |
-|---|---|---|---|
-| **Persona A** | Aditi Rao | `aditi@filmin.demo` | **Talent Seeker:** Actor with verified reel, applies for casting calls, tracks application status |
-| **Persona B** | Vikram Malhotra | `vikram@filmin.demo` | **Director & Producer:** National Award winner, posts opportunities, reviews applicants, updates status |
-| **Persona C** | Karan Sharma | `karan@filmin.demo` | **Dual-Role:** Cinematographer hiring ACs while applying to indie features |
-
-*Password for all demo accounts:* `password123`
-
----
-
-## 🎬 3–5 Minute Live Demo Script (PRD Section 17)
-
-1. **Explore Listings:**
-   - Open `http://localhost:5173`.
-   - Filter by role: "Lead Actress", format: "Feature Film".
-   - Notice live search, pagination, and clean status tags.
-2. **Review as Director (Vikram):**
-   - Click **Vikram (Director)** in the top Demo Bar.
-   - Navigate to **"My Opportunities"**.
-   - Click **"Review Applicants"** on *The Red Door*.
-   - View Aditi's cover letter, experience (4 yrs), and clickable IMDb/Vimeo reel links.
-   - Click **"Shortlist"** or **"Accept"** with confirmation dialog.
-3. **Verify as Talent (Aditi):**
-   - Click **"Aditi (Talent)"** in the top Demo Bar.
-   - Go to **"My Applications"**.
-   - Notice the updated status badge (`SHORTLISTED` or `ACCEPTED`).
-4. **Test Concurrency & Duplicate Prevention:**
-   - Attempt to apply to the same opportunity again.
-   - The UI and backend return a `409 Conflict` (`DUPLICATE_APPLICATION`), demonstrating the unique constraint `uk_application_opportunity_applicant`.
-5. **Test IDOR Security:**
-   - Logged in as Aditi, attempt to review Vikram's applicants.
-   - The server rejects the request with `403 Forbidden`, demonstrating service-level ownership enforcement.
-
----
-
-## 💼 System Design & Interview Q&A (PRD Section 16)
-
-### Q1. Why choose a Modular Monolith instead of Microservices?
-> For the MVP stage, domain boundaries (Auth, Profile, Opportunity, Application) are tightly coupled within one transactional context. A modular monolith provides single-unit deployments, zero network latency between services, simplified local debugging, and shared relational transactions. Boundaries can be split into separate microservices later if scaling demands it.
-
-### Q2. Why PostgreSQL with Flyway?
-> Film recruiting requires strict relational guarantees: foreign keys from applications to opportunities and applicants, transactions when changing application statuses, and unique constraints to prevent race-condition duplicate applications. Flyway guarantees reproducible, version-controlled schema upgrades across dev, test, and production.
-
-### Q3. How do you prevent Insecure Direct Object References (IDOR)?
-> Every mutating request extracts the authenticated user ID from the server-managed session/token—never trust user IDs in the request body. Before updating an opportunity or reviewing applicants, the service explicitly checks `opportunity.getCreator().getId().equals(currentUserId)` and throws `403 Forbidden` if unauthorized.
-
-### Q4. How do you prevent duplicate applications during concurrent submissions?
-> A check like `if (repo.exists(...))` is subject to time-of-check to time-of-use (TOCTOU) race conditions when two requests arrive simultaneously. Filmin enforces the invariant at the database level using `CONSTRAINT uk_application_opportunity_applicant UNIQUE (opportunity_id, applicant_id)`. Any race condition is caught by the database and translated to `409 Conflict`.
-
-### Q5. Why use DTOs instead of exposing JPA Entities?
-> Exposing JPA entities directly risks mass-assignment vulnerabilities (e.g., an applicant sending `creatorId` or `status: ACCEPTED` in the payload) and accidentally leaking sensitive fields such as password hashes. DTOs form an explicit, validated contract between client and server.
-
----
-
-## 🚢 Production Deployment Architecture
-
-- **Frontend:** Hosted on **Vercel** with HTTPS and automatic build triggers.
-- **Backend:** Hosted on **Render** (via included `backend/Dockerfile`).
-- **Database:** Hosted on **Neon Serverless PostgreSQL** with Flyway migrations.
-
-### Environment Variables
-```env
-SPRING_PROFILES_ACTIVE=prod
-DATABASE_URL=jdbc:postgresql://<neon-host>:5432/<dbname>?sslmode=require
-DATABASE_USERNAME=<neon-user>
-DATABASE_PASSWORD=<neon-password>
-FRONTEND_ORIGIN=https://filmin.vercel.app
-SESSION_COOKIE_SECURE=true
-```
-
----
-
-## 📄 License & Credits
-Designed and engineered as part of the **Filmin MVP v1.0** specification.
-Built with clean architecture, enterprise Java Spring Boot patterns, and modern React TypeScript practices.
+This is a standalone v2 implementation. It replaces the previous root scripts and starts with a separate database. It does not import earlier PostgreSQL, in-memory or browser records. The original React client, Java backend, Express companion, test_e2e.py and FILMIN_PRD.md remain as v1 references. The v2 server does not serve those directories. Run only the root application for v2.
