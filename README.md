@@ -1,46 +1,55 @@
 # Filmin
 
-Find casting and crew roles across India, or post your own project and review submissions. One account can do both.
+A professional network and casting board for film crews. React JS renders the interface. A single Java 21 Spring Boot service handles the API, cookie sessions, relational persistence and static assets. JavaScript build tools are only needed during development, builds and testing.
 
-![Discover on desktop](docs/1360.jpg)
+## Run the full application
 
-[Mobile preview](docs/390.jpg)
-
-## Run locally
-
-Use Node.js 24. From the repository root run `npm start` and open http://localhost:8080. The app uses Node's built-in SQLite and HTTP modules. There is no install or frontend build step.
-
-The first local run creates six fictional roles in `data/filmin.sqlite`. Sample roles have no active owner. Use two new accounts to test hiring. To start empty, set `DEMO=0` before the first run with a fresh database. Existing records survive restarts. Set `DB_FILE` to change the path and `PORT` to change the listener.
-
-1. Choose **Post a role**, create an account, then publish the project, role, compensation, location, deadline, description and cover.
-2. Open a private window. Find the role, choose **Apply now**, and register. Add a note and optional showreel. Use the initials button to add a bio, skills, experience and portfolio links.
-3. In the first window, use **My listings** to open the role. Review the applicant, shortlist them and record a final acceptance or rejection. Close the role to stop new submissions.
-4. In the second window, open **My applications**. This page refreshes every 30 seconds while visible.
-
-## Verification
-
-Run `npm test` for the integration suite. It starts a separate process on a random port, uses a temporary SQLite file, checks ownership, sessions, input validation and concurrent submissions, then restarts the process against the same file.
-
-For the browser test, use a disposable server and Python with Playwright installed. The test creates accounts and a listing.
+Install JDK 21, Maven 3.9 and Node 22.12+ or 24. From the repository root run
 
 ```sh
-DB_FILE=:memory: npm start
-# In a second terminal
-python -m pip install playwright
-python -m playwright install chromium
-python browser_test.py
+npm run build
+npm start
 ```
 
-Set `CHROME` to use a locally installed Chromium executable.
+Open http://localhost:8080 in a browser. After building, the only runtime dependency is Java 21.
 
-## Architecture and deployment
+```sh
+java -jar backend/target/filmin-3.0.0.jar
+```
 
-- `public/` contains the responsive client, local fonts, icons and generated artwork. See THIRD_PARTY.txt for licenses.
-- `server.mjs` serves the client and same-origin JSON endpoints. Sessions use opaque HttpOnly cookies, hashed session tokens and a seven-day lifetime. Passwords use salted scrypt. Writes require JSON and a custom header. Profiles are public. Creators see applicant email and submissions only for their own projects.
-- `database.mjs` sets up tables, foreign keys, indexes and an application uniqueness constraint. Deadlines run through the selected day in India.
-- Build with `docker build -t filmin .` and run with `docker run -p 127.0.0.1:8080:8080 -v filmin-data:/app/data filmin`. For production, use a single instance with a persistent writable volume, backups and a TLS reverse proxy preserving the original Host header. Production cookies require HTTPS. Use a fresh production volume. Demo seeding is disabled in production.
-- Before a public launch, configure proxy rate limits and backups and decide how to handle email verification, account recovery and abuse reports. Those workflows are outside this release.
+For React development, start the Java application, then run `npm --prefix frontend run dev`. Vite forwards the API to port 8080.
 
-## Compatibility
+## Try the workflows
 
-This is a standalone v2 implementation. It replaces the previous root scripts and starts with a separate database. It does not import earlier PostgreSQL, in-memory or browser records. The original React client, Java backend, Express companion, test_e2e.py and FILMIN_PRD.md remain as v1 references. The v2 server does not serve those directories. Run only the root application for v2.
+- Select Sign in, then Join Filmin. Use the account menu to edit profile details, skills, credits, education, portfolio and availability. Member profiles are public.
+- Publish text or a photo using an HTTPS image URL. Members can comment, like, bookmark, repost and share links. Follow a member to filter the feed. Posts in groups and studio pages are public.
+- Create a second account in a private window. Send a connection request, accept it in Network, then exchange messages. Messages refresh by polling. Open Alerts to see activity.
+- Create groups and studio pages, or schedule events and collect RSVPs.
+- Post a role, search or filter jobs, apply from another account with an optional reel, then shortlist and accept or reject from My listings. Application details and email are visible to the submitting member and listing owner. Deadlines follow India time.
+
+The initial sample profiles are fictional. They can be followed but cannot sign in, accept requests, read applications or send messages. Use accounts you create to test two-way actions.
+
+## Testing
+
+Run `node --test integration.mjs` against a disposable running server on port 8080. The test creates three accounts and sample records. To start an isolated server for it, use
+
+```sh
+java -jar backend/target/filmin-3.0.0.jar '--spring.datasource.url=jdbc:h2:mem:test;DATABASE_TO_LOWER=TRUE' --filmin.demo=false
+```
+
+## Deployment and limitations
+
+The root Dockerfile builds the frontend and packages it into the Spring Boot JAR. Use a single Java container with a persistent writable volume mounted at /app/data and terminate HTTPS at the reverse proxy. Set SECURE_COOKIE=true for HTTPS. The default port is 8080 and can be set with PORT. Use FILMIN_DEMO=false before the first run for an empty database. The Dockerfile disables seeding by default.
+
+H2 stores data in ./data relative to the working directory. Use the same working directory on restarts. Sessions expire on restart. This version starts a new database and does not import previous records. The older implementations remain in Git history. FILMIN_PRD.md describes the original MVP.
+
+Netlify and the private design preview use an explicit VITE_PREVIEW=true frontend build with a sample snapshot. They have no API, accounts or data writes. The normal application always talks to Spring Boot.
+
+This implementation targets a small network. The state endpoint loads the visible dataset at once. Add server pagination, production monitoring, moderation, email verification and recovery before a large public rollout. Media and portfolios use external links. No media hosting, payments, ads or premium subscriptions are included.
+
+## Design
+
+White and mint surfaces, local Manrope and Plus Jakarta Sans fonts, Lucide icons, original generated imagery and reduced-motion support. Font and icon notices are in THIRD_PARTY.txt and the installed Manrope package.
+
+[Phone layout](docs/390.jpg)
+

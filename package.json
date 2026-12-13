@@ -1,14 +1,7 @@
 {
-  "name": "filmin",
-  "version": "2.0.0",
-  "type": "module",
-  "private": true,
-  "engines": {
-    "node": ">=24"
-  },
-  "scripts": {
-    "dev": "node --watch server.mjs",
-    "start": "node server.mjs",
-    "test": "node --test test.mjs"
-  }
+ "name":"filmin-workspace","private":true,
+ "scripts":{
+   "build":"npm --prefix frontend ci && npm --prefix frontend run build && mvn -f backend/pom.xml clean package",
+   "start":"java -jar backend/target/filmin-3.0.0.jar"
+ }
 }

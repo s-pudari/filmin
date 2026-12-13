@@ -1,6 +1,6 @@
-**
-!public/
-!public/**
-!server.mjs
-!database.mjs
-!package.json
+.git
+**/node_modules
+**/dist
+**/target
+**/data
+docs
