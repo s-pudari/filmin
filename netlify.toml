@@ -1,9 +1,5 @@
+# Only a design preview. Deploy the Dockerfile to run Spring Boot.
 [build]
   base = "frontend"
   publish = "dist"
-  command = "npm run build"
-
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+  command = "VITE_PREVIEW=true npm run build"
