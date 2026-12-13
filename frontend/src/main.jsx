@@ -36,7 +36,6 @@ import Modals from "./modals";
 import "@fontsource-variable/manrope";
 import "./style.css";
 
-const preview = import.meta.env.VITE_PREVIEW === "true";
 const sections = [
   ["home", "Home", House],
   ["network", "Network", Users],
@@ -72,27 +71,13 @@ async function request(path, body) {
       : { cache: "no-store" },
   );
   if (!r.headers.get("Content-Type")?.includes("json"))
-    throw Error("The Java service is unavailable.");
+    throw Error("Filmin is temporarily unavailable. Please try again.");
   const data = await r.json();
   if (!r.ok)
     throw Object.assign(Error(data.error || "Please try again."), {
       status: r.status,
     });
   return data;
-}
-function previewData(data) {
-  const offset = Date.now() - data.posts[0].created - 3600000;
-  return {
-    ...data,
-    today: new Date().toISOString().slice(0, 10),
-    posts: data.posts.map((p) => ({ ...p, created: p.created + offset })),
-    jobs: data.jobs.map((j, i) => ({
-      ...j,
-      deadline: new Date(Date.now() + (12 + i * 2) * 86400000)
-        .toISOString()
-        .slice(0, 10),
-    })),
-  };
 }
 function App() {
   const [db, setDB] = useState(null),
@@ -117,15 +102,13 @@ function App() {
   }
   async function refresh() {
     const v = ++version.current;
-    const data = preview
-      ? previewData((await import("./snapshot.json")).default)
-      : await request("state");
+    const data = await request("state");
     if (version.current === v) setDB(data);
   }
   useEffect(() => {
     const change = () => {
       setUrl(route());
-      if (!preview) refresh().catch(() => toast("Unable to refresh. Try again."));
+      refresh().catch(() => toast("Unable to refresh. Try again."));
       window.scrollTo(0, 0);
       setMenu(false);
       close();
@@ -153,7 +136,6 @@ function App() {
   function open(kind, data = {}) {
     setMenu(false);
     setError("");
-    if (preview) return setModal({ kind: "preview" });
     if (!me && !["login", "register"].includes(kind)) {
       pending.current = { kind, data };
       setModal({ kind: "login" });
@@ -162,7 +144,7 @@ function App() {
     setModal({ kind, data });
   }
   async function act(action, data = {}, after) {
-    if (preview || (!me && !action.startsWith("auth/"))) {
+    if (!me && !action.startsWith("auth/")) {
       open("login");
       return false;
     }
@@ -397,12 +379,6 @@ function App() {
         </div>
       </header>
       <main className="wrap">
-        {preview && (
-          <div className="preview">
-            Design preview · Sample data · Account features require the Spring
-            Boot service
-          </div>
-        )}
         {page === "home" && (
           <section className="hero">
             <div className="eyebrow">

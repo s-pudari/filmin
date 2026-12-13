@@ -156,7 +156,7 @@ export default function Modals({ kind: k, data: d = {} }) {
       </>
     );
     after = (r) => go("space/" + r.id);
-  } else if (k !== "preview") {
+  } else {
     const edit = k === "editPost",
       share = k === "repost";
     title = edit ? "Edit post" : share ? "Repost" : "Create a post";
@@ -194,42 +194,35 @@ export default function Modals({ kind: k, data: d = {} }) {
   return (
     <dialog ref={dialog} aria-labelledby="modal" onCancel={close}>
       <div className="row spread">
-        <h2 id="modal">{title || "Design preview"}</h2>
+        <h2 id="modal">{title}</h2>
         <button aria-label="Close" className="plain" onClick={close}>
           <X />
         </button>
       </div>
-      {k === "preview" ? (
-        <p>
-          Browse the sample feed, jobs and profiles here. Sign-in and changes
-          are available in the React and Spring Boot app.
-        </p>
-      ) : (
-        <form
-          className="stack"
-          onSubmit={(e) => {
-            e.preventDefault();
-            act(
-              action,
-              { ...Object.fromEntries(new FormData(e.target)), ...extra },
-              after,
-            );
-          }}
-        >
-          {fields}
-          {error && <strong role="alert">{error}</strong>}
-          <button disabled={busy}>{busy ? "Working…" : button}</button>
-          {auth && (
-            <button
-              type="button"
-              className="text"
-              onClick={() => open(signup ? "login" : "register")}
-            >
-              {signup ? "Already a member? Sign in" : "New here? Join Filmin"}
-            </button>
-          )}
-        </form>
-      )}
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          act(
+            action,
+            { ...Object.fromEntries(new FormData(e.target)), ...extra },
+            after,
+          );
+        }}
+      >
+        {fields}
+        {error && <strong role="alert">{error}</strong>}
+        <button disabled={busy}>{busy ? "Working…" : button}</button>
+        {auth && (
+          <button
+            type="button"
+            className="text"
+            onClick={() => open(signup ? "login" : "register")}
+          >
+            {signup ? "Already a member? Sign in" : "New here? Join Filmin"}
+          </button>
+        )}
+      </form>
     </dialog>
   );
 }
